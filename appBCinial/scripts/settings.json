@@ -1,0 +1,27 @@
+{
+    "name": "<EXTENSION NAME>",
+    "appFolders": "<APP FOLDERS NAME (ex: APP1,APP2)>",
+    "testFolders": "<TEST FOLDER NAME>",
+    "launch" :{
+        "startupObjectId":  22,
+        "startupObjectType":  "Page",
+        "breakOnError":  true
+    },
+    "versions": [
+        {
+            "version": "current",
+            "artifact": "bcartifacts/<sandbox|onprem>/<[BC VERSION MAJOR.MINOR[.BUILD.FIX] NUMBERS]>/es/<Closest|Latest>",
+            "imageName": "ci"
+        },
+        {
+            "version": "nextminor",
+            "artifact": "bcinsider/sandbox//es/SecondToLastMajor",
+            "imageName": ""
+        },
+        {
+            "version": "nextmajor",
+            "artifact": "bcinsider/sandbox//es/Latest",
+            "imageName": ""
+        }
+    ]
+}

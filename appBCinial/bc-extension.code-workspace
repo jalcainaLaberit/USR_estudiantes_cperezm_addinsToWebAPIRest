@@ -1,0 +1,26 @@
+{
+	"folders": [
+		{
+			"path": "app_addin"
+		},
+		{
+			"path": "app_addin-test"
+		},
+		{
+			"path": "scripts"
+		}
+
+	],
+	"settings": {
+		"al.assemblyProbingPaths": [
+			"./.netpackages",
+			"C:/addIns/demo"
+		]
+		
+	}
+	,
+	"al.assemblyProbingPaths":[
+		"./.netpackages",
+		"./dotNet"
+	]
+}

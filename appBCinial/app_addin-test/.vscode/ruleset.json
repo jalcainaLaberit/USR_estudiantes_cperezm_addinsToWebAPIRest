@@ -1,0 +1,16 @@
+{
+    "name": "Datanet ruleset",
+    "description": "Personalización del analizador de código",
+    "rules": [
+        {
+          "id": "AA0214",
+          "action": "None",
+          "justification": "Bug: The local record should be modified before saving to the database."
+        },
+        {
+          "id": "PTE0005",
+          "action": "None",
+          "justification": "Allow PTE with target 'OnPrem': App.json 'target' property must not be set to 'Internal' or 'OnPrem'."
+        }
+      ]
+}

@@ -1,0 +1,295 @@
+trigger: none
+
+schedules:
+  - cron: '00 03 * * Sun'
+    displayName: Weekly Next Minor build
+    branches:
+      include:
+      - master
+    always: true   
+    
+variables:
+- group: BuildVariables
+
+stages:
+- stage: Build
+  jobs:
+  - job: Build
+    variables:
+      build.clean: all
+      platform: x64
+      version: "nextminor"
+      appVersion: "1.0"
+      appBuild: $[counter(variables['appVersion'],0)]
+      appRevision: 0
+      createRuntimePackages: True
+      skipComponentGovernanceDetection: True
+      translateApp: True
+      localAddinsFolder: $(System.ArtifactsDirectory)\add-ins
+      localThirdPartyFolder: "" # Ejemplo apra dependecias de terceros: $(System.ArtifactsDirectory)\thidparty
+      #TODO: revisar template: download-packages.yml , PackageList para configurar add-ins
+
+      #TODO: ejemplo para usar dependencias de forma estática:
+      # - build o builds específicos, no permite descarga desde packages con configuración más sencilla al estilo de Add-ins.
+      # - sirve como ejemplo, pero ha de adaptarse a cada dependencia
+      # - pendiente de mejora para usar packages si se considera oportuno en el futuro
+      dependenciesFolders: ''        
+     
+    pool:
+      name: Default
+
+    steps:
+    - task: DownloadSecureFile@1
+      displayName: 'Download License'
+      name: License
+      inputs:
+        secureFile: 'DatanetBC.flf'
+    
+    - task: DownloadSecureFile@1
+      displayName: 'Download Certificate'
+      name: Certificate
+      inputs:
+        secureFile: 'DatanetConsultores.pfx'
+    
+    - task: PowerShell@2
+      displayName: 'Reading Settings'
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Read-Settings.ps1'
+        arguments: '-appVersion "$(appVersion).$(appRevision).$(appBuild)"'
+        failOnStderr: true
+    
+    - task: PowerShell@2
+      displayName: 'Install BcContainerHelper'
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Install-BcContainerHelper.ps1'
+        failOnStderr: true
+
+    - template: download-packages.yml    
+      parameters:
+        feed: '/BC-NetPackages'
+        packageList: []  # [] sin dependencias, ['dtn-efactura32', 'dtn-faceventas'] ejemplo lista packages para copiar a add-ins
+        targetFolder: "$(localAddinsFolder)"        
+    
+    - template: download-packages.yml    
+      parameters:
+        feed: '/ThirdParty'
+        packageList: [] # [] sin dependencias de terceros, ['continia-core-16.0','continia-cdn-16.0','continia-dc-16.0','continia-dc-onpremises-16.0'] ejemplo lista de packages para instalar
+        targetFolder: "$(localThirdPartyFolder)"     
+
+    - task: PowerShell@2
+      displayName: 'Create Build Container'
+      env:
+        Password: $(Password)
+        LicenseFile: $(License.secureFilePath)
+        InsiderSasToken: $(BCInsiderToken)
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Create-Container.ps1'
+        arguments: '-addinsFolder "$(localAddinsFolder)"'
+        failOnStderr: true
+    
+    #TODO: ejemplo para usar dependencias de forma estática:
+    # - task: DownloadBuildArtifacts@0
+    #   displayName: 'Download Dependency'
+    #   inputs:
+    #     buildType: 'specific'
+    #     project: '19c99f52-5036-4c4f-8ac9-57aaf27c253e'
+    #     pipeline: '51'
+    #     specificBuildWithTriggering: true
+    #     buildVersionToDownload: 'latest'
+    #     downloadType: 'specific'
+    #     itemPattern: 'output/$(dependenciesFolders)/**'
+    #     downloadPath: '$(System.ArtifactsDirectory)'
+    
+    # - task: CopyFiles@2
+    #   displayName: 'Copy dependencies app'
+    #   condition: and(succeeded(),ne(variables['dependenciesFolders'],''))
+    #   inputs:
+    #     SourceFolder: '$(System.ArtifactsDirectory)\output\$(dependenciesFolders)' 
+    #     Contents: |
+    #       *.app
+    #       *app.json
+    #     TargetFolder: '$(System.ArtifactsDirectory)\$(dependenciesFolders)'
+    #     flattenFolders: true
+
+    # - task: CopyFiles@2
+    #   displayName: 'Copy dependencies app and manifest'
+    #   condition: and(succeeded(),ne(variables['dependenciesFolders'],''))
+    #   inputs:
+    #     SourceFolder: '$(System.ArtifactsDirectory)\output\$(dependenciesFolders)'
+    #     Contents: |
+    #       *.app
+    #       *app.json
+    #     TargetFolder: '$(System.DefaultWorkingDirectory)\$(dependenciesFolders)'
+    #     flattenFolders: true
+
+    # - task: PowerShell@2
+    #   displayName: 'Publish dependencies'
+    #   condition: and(succeeded(),ne(variables['dependenciesFolders'],''))
+    #   inputs:
+    #     targetType: filePath
+    #     filePath: 'scripts\Publish-App.ps1'
+    #     arguments: '-appFolders "$(dependenciesFolders)" -skipVerification'
+    #     failOnStderr: true
+    
+    - task: PowerShell@2
+      displayName: 'Publish Third Party dependencies'
+      condition: and(succeeded(),ne(variables['localThirdPartyFolder'],''))
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Publish-App.ps1'
+        arguments: '-buildArtifactFolder "$(localThirdPartyFolder)" -skipVerification'
+        failOnStderr: true
+
+    - task: PowerShell@2
+      displayName: 'Compile App for translate'
+      condition: and(succeeded(),eq(variables['translateApp'],'True'))
+      env:
+        Password: $(Password)
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Compile-App.ps1'
+        arguments: '-appFolders "$(appFolders)" -appVersion "$(appVersion).$(appRevision).$(appBuild)"'
+        failOnStderr: true
+    
+    - task: DownloadPackage@1
+      displayName: Download Translation-Tools
+      condition: and(succeeded(),eq(variables['translateApp'],'True'))
+      inputs:
+        packageType: 'upack'
+        feed: '/c42f3389-8943-4ff3-9bc7-e62b64b6b09b'
+        view: 
+        definition: '0bd44782-088a-493b-a6cb-544cc2db44be'
+        version: '1.0.0'
+        downloadPath: '$(System.ArtifactsDirectory)\Translation-Tools'
+    
+    - task: PowerShell@2
+      displayName: 'Translate App'
+      condition: and(succeeded(),eq(variables['translateApp'],'True'))
+      inputs:
+        targetType: filePath
+        workingDirectory: $(System.ArtifactsDirectory)\Translation-Tools\out\
+        filePath: '$(System.ArtifactsDirectory)\Translation-Tools\out\Translate-App.ps1'
+        arguments: '-appFolder "$(appFolders)"'
+        failOnStderr: true
+    
+    - task: DeleteFiles@1
+      displayName: Delete Translation temp files
+      condition: and(succeeded(),eq(variables['translateApp'],'True'))
+      inputs:
+        SourceFolder: '$(System.ArtifactsDirectory)'
+        Contents: |
+          output
+          Translation-Tools
+    
+    - task: PowerShell@2
+      displayName: 'Compile App'
+      env:
+        Password: $(Password)
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Compile-App.ps1'
+        arguments: '-appFolders "$(appFolders)" -appVersion "$(appVersion).$(appRevision).$(appBuild)"'
+        failOnStderr: true
+    
+    - task: PowerShell@2
+      displayName: 'Compile Test App'
+      condition: and(succeeded(),ne(variables['testFolders'],''))
+      env:
+        Password: $(Password)
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Compile-App.ps1'
+        arguments: '-appFolders "$(testFolders)" -appVersion "$(appVersion).$(appRevision).$(appBuild)"'
+        failOnStderr: true
+    
+    - task: PowerShell@2
+      displayName: 'Sign App'
+      condition: and(succeeded(),ne(variables['CodeSignPfxPassword'],''))
+      env:
+        codeSignPfxFile: $(Certificate.secureFilePath)
+        codeSignPfxPassword: $(CodeSignPfxPassword)
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Sign-App.ps1'
+        arguments: '-appFolders "$(appFolders)"'
+        failOnStderr: true
+    
+    - task: PowerShell@2
+      displayName: 'Publish App'
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Publish-App.ps1'
+        arguments: '-appFolders "$(appFolders)" -skipVerification:("$(CodeSignPfxPassword)" -eq "")'
+        failOnStderr: true
+    
+    - task: PowerShell@2
+      displayName: 'Publish Test App'
+      condition: and(succeeded(),ne(variables['testFolders'],''))
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Publish-App.ps1'
+        arguments: '-appFolders "$(testFolders)" -skipVerification'
+        failOnStderr: true
+    
+    - task: PowerShell@2
+      displayName: 'Run Tests'
+      condition: and(succeeded(),ne(variables['testFolders'],''))
+      env:
+        Password: $(Password)
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Run-Tests.ps1'
+        arguments: '-appFolders "$(testFolders)"'
+        failOnStderr: true
+      
+    - task: PublishTestResults@2
+      displayName: 'Publish Test Results'
+      condition: and(succeeded(),ne(variables['testFolders'],''))
+      inputs:
+        testResultsFormat: XUnit
+        testResultsFiles: TestResults.xml
+        failTaskOnFailedTests: true
+    
+    - task: PowerShell@2
+      displayName: 'Get App RuntimePackage'
+      condition: and(succeeded(),eq(variables['createRuntimePackages'],'True'))
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Get-AppRuntimePackage.ps1'
+        arguments: '-appFolders "$(appFolders)" -appVersion "$(appVersion).$(appRevision).$(appBuild)"'
+        failOnStderr: true
+
+    - task: PowerShell@2
+      displayName: 'Sign RuntimePackage'
+      condition: and(succeeded(),eq(variables['createRuntimePackages'],'True'),ne(variables['CodeSignPfxPassword'],''))
+      env:
+        codeSignPfxFile: $(Certificate.secureFilePath)
+        codeSignPfxPassword: $(CodeSignPfxPassword)
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Sign-App.ps1'
+        arguments: '-appFolders "$(appFolders)" -buildArtifactFolder "$(Build.ArtifactStagingDirectory)\RuntimePackages"'
+        failOnStderr: true
+
+    - task: PowerShell@2
+      displayName: 'Copy deployment scripts'
+      inputs:
+        targetType: inline
+        script: 'Copy-Item -Path scripts\Deploy-App.ps1 -Destination $(Build.ArtifactStagingDirectory); Copy-Item -Path scripts\SessionFunctions.ps1 -Destination $(Build.ArtifactStagingDirectory)'
+        failOnStderr: true
+
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Artifacts'
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: output
+    
+    - task: PowerShell@2
+      displayName: 'Remove Build Container'
+      condition: ne(variables['reuseContainer'],'True')
+      inputs:
+        targetType: filePath
+        filePath: 'scripts\Remove-Container.ps1'

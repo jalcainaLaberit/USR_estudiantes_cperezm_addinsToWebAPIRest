@@ -1,0 +1,27 @@
+# AL extension
+*.app
+*.flf
+*.fob
+*/Translations/*
+*/.alcache/*
+*/.altemplates/*
+
+### VisualStudioCode ###
+*/.vscode/*
+!*/.vscode/ruleset.json
+!*/.vscode/settings.json
+!*/.vscode/tasks.json
+!*/.vscode/extensions.json
+
+### VisualStudioCode Patch ###
+# Ignore all local history of files
+*/.history
+
+
+# Click-Once directory
+*/publish/
+
+# SQL Server files
+*.mdf
+*.ldf
+*.ndf

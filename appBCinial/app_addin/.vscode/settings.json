@@ -1,0 +1,21 @@
+{
+    "al.defaultLaunchConfigurationName": "Your own server",
+    "al.enableCodeAnalysis": true,
+    "al.codeAnalyzers": ["${CodeCop}","${UICop}","${PerTenantExtensionCop}"],    //Datanet codeAnalizers also includes PTE with OnPrem: see ruleset.json
+    "CRS.ObjectNamePrefix": "PREFIX ",  //Change your prefix. Recomendation: You shouldn't use "_" in prefix if you create new field in table "Application Area Setup"
+    "CRS.ExtensionObjectNamePattern": "<Prefix><BaseNameShort>",
+    "CRS.FileNamePatternExtensions": "<ObjectNameShort>.<ObjectTypeShortPascalCase>.al",
+    "CRS.FileNamePattern": "<ObjectNameShort>.<ObjectTypeShortPascalCase>.al",
+    // "CRS.RemovePrefixFromFilename": true,  //Coment to leave warning AA0215 The file xxxx.al has an incorrect name. The valid name is PREFIXxxxx.al."
+    "CRS.OnSaveAlFileAction": "Reorganize",
+    "al.ruleSetPath": ".vscode\\ruleset.json",  
+
+
+    "al.assemblyProbingPaths":[
+
+        "./.netpackages",
+        "C:/Windows/assembly/",
+        "C:/addIns/demo"
+        
+    ]
+}

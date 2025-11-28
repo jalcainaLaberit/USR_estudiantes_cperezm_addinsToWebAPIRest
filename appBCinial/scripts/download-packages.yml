@@ -1,0 +1,25 @@
+#Download the packageList from feed in targetFolder. Each package create a folder with the package name.
+
+parameters:
+  - name: feed
+    type: string
+    default: '/BC-NetPackages'
+  - name: packageList
+    type: object
+    default: []
+  - name: targetFolder
+    type: string
+    default: ''
+    
+steps:
+  - ${{each myPackage in parameters.packageList}}:
+    - task: DownloadPackage@1
+      displayName: "Download netpackage ${{myPackage}} from feed ${{parameters.feed}}"
+      condition: succeeded()
+      inputs:
+        packageType: 'upack'
+        feed: '${{parameters.feed}}'
+        view: 
+        definition: '${{myPackage}}'
+        version: '*'
+        downloadPath: ${{parameters.targetFolder}}\${{myPackage}}
